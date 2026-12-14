@@ -188,7 +188,7 @@
       return `<div class="s-map-installed-item"><div class="s-map-item-title"><span class="s-map-item-meta">
         <span class="s-map-item-name">${esc(title)}</span>
         ${missingAddress ? '<small>Street-address search is unavailable for this map.</small>' : ''}
-        </span>${active ? '<small>Active map</small>' : `<button class="btn plain" data-activate-map="${esc(m.id)}" aria-label="Use ${esc(title)} map offline">Use offline</button>`}</div></div>`;
+        </span>${active ? '<small>Selected in Setup</small>' : `<button class="btn plain" data-activate-map="${esc(m.id)}" aria-label="Select ${esc(title)} in Setup">Select in Setup</button>`}</div></div>`;
     }).join('');
     const items = [...(c.installed_address_indexes || []), ...(c.pending_address_removals || [])];
     const countries = new Map();
