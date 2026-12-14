@@ -181,6 +181,15 @@
   const mapMissing = () => !selectedRegion() && !skippedMap();
   const mapAdds = () => choice.map && choice.map !== 'none' && mapNeedsDownload(choice.map) && (installedMap(choice.map) || !regionIncluded(choice.map, mapNow(), maps())) ? mapById(choice.map) : null;
   function mapSidebar(c) {
+    const mapChoices = (c.installed_maps || []).map(m => {
+      const active = m.id === c.map;
+      const title = m.id === 'us' ? 'United States' : m.title;
+      const missingAddress = m.id !== 'us' && !(c.address_indexes || []).includes(m.id);
+      return `<div class="s-map-installed-item"><div class="s-map-item-title"><span class="s-map-item-meta">
+        <span class="s-map-item-name">${esc(title)}</span>
+        ${missingAddress ? '<small>Street-address search is unavailable for this map.</small>' : ''}
+        </span>${active ? '<small>Active map</small>' : `<button class="btn plain" data-activate-map="${esc(m.id)}" aria-label="Use ${esc(title)} map offline">Use offline</button>`}</div></div>`;
+    }).join('');
     const items = [...(c.installed_address_indexes || []), ...(c.pending_address_removals || [])];
     const countries = new Map();
     for (const map of items) {
@@ -203,6 +212,7 @@
         ${areas.length ? `<div class="s-map-country-areas" id="countryMaps${index}"${expanded ? '' : ' hidden'}>${areas.map(m => `<div class="s-map-installed-item"><div class="s-map-item-title"><span class="s-map-item-meta"><span class="s-map-item-name">${esc(m.title)}</span><small>${detail(m)}</small></span>${deleteButton(m)}</div></div>`).join('')}</div>` : ''}</section>`;
     };
     return `<aside class="s-map-sidebar" aria-labelledby="downloadedMapsTitle"><div class="s-map-sidebar-head"><h2 id="downloadedMapsTitle">Downloaded maps</h2><button class="s-map-add" id="mapCh" aria-label="Download another map" title="Download another map">${ico('plus')}</button></div>
+      ${mapChoices}<p id="mapActivationNote" class="s-hint" role="status" hidden></p>
       ${items.length ? `<div class="s-map-installed">${[...countries].sort((a, b) => a[0].localeCompare(b[0])).map(countryGroup).join('')}</div>` : '<p class="s-hint">No address searches installed yet.</p>'}</aside>`;
   }
   function openMapChooser(c, id = null) {
@@ -572,6 +582,22 @@
   }
   function wireMapSidebar(c) {
     $('#mapCh').onclick = () => openMapChooser(c);
+    main.querySelectorAll('[data-activate-map]').forEach(button => {
+      button.onclick = async () => {
+        button.disabled = true;
+        const result = await call('activate-map', { map: button.dataset.activateMap }).catch(e => ({ error: e.message }));
+        if (result?.ok) {
+          c.map = result.map;
+          refreshMapSidebar();
+          $('#mapCh').focus();
+        } else {
+          button.disabled = false;
+          const note = $('#mapActivationNote');
+          note.hidden = false;
+          note.textContent = result?.error || 'The map could not be selected.';
+        }
+      };
+    });
     main.querySelectorAll('[data-country-toggle]').forEach(button => button.onclick = () => {
       const expanded = button.getAttribute('aria-expanded') !== 'true';
       button.setAttribute('aria-expanded', String(expanded));
@@ -815,7 +841,7 @@
     const mapIncluded = regionIncluded(selected, now, allMaps) && !installedMap(selected)?.update_available;
     const bytes = (sel && !mapIncluded ? packDl(sel) : 0) + (a ? packDl(a) : 0);
     const disk = (sel && !mapIncluded ? sel.installed_bytes || 0 : 0) + (a ? a.installed_bytes || 0 : 0);
-    const unavailable = selected && addresses().length && (!addressById(selected) || addressById(selected).available === false);
+    const unavailable = selected && (addresses().length || (sel && !isUSState(sel) && selected !== 'us')) && (!addressById(selected) || addressById(selected).available === false);
     const addsToBundledUS = now === 'us' && sel && !isUSState(sel);
     const additionNote = addsToBundledUS ? ' The US map bundled with All stays installed.' : '';
     const sizes = { download: size(bytes), disk: size(disk) };
