@@ -71,6 +71,16 @@ class MultiMapTest(unittest.TestCase):
         self.assertEqual(install.active_map(self.lib), 'base')
         self.assertEqual(install.map_dirs(self.lib), set())
 
+    def test_country_map_can_switch_back_to_bundled_us_offline(self):
+        make_library(self.lib, 'us')
+        install.add_map(self.lib, 'na-mx', self._src('na-mx', b'mexico'), label='México')
+        install.set_active(self.lib, 'na-mx')
+        self.assertEqual(install.active_map(self.lib), 'na-mx')
+        install.set_active(self.lib, 'us')
+        self.assertEqual(install.active_map(self.lib), 'us')
+        self.assertEqual(install.map_unit(self.lib), self.lib.resolve())
+        self.assertEqual(install.map_dirs(self.lib), {'us', 'na-mx'})
+
     def test_a_base_packs_us_map_stays_selectable_after_adding_another(self):
         self.base_pack(self.lib)
         install.add_map(self.lib, 'DE-BE', self._src('DE-BE', b'berlin'), label='Berlin')
