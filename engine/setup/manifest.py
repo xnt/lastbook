@@ -109,6 +109,11 @@ def validate(m, allowed=None, *, bundled=False):
                          'includes': str(x.get('includes') or ''),
                          'installed_bytes': x.get('installed_bytes') if _int(x.get('installed_bytes')) else None,
                          'download_bytes': sum(f['size'] for f in files), 'available': available, 'files': files})
+            if key == 'maps':
+                for field in ('region', 'country'):
+                    label = x.get(field)
+                    if isinstance(label, str) and label.strip():
+                        entries[-1][field] = label.strip()
         collections[key] = entries
     for x in m.get('models') or []:
         if not (isinstance(x, dict) and isinstance(x.get('id'), str) and NAME.match(x['id']) and isinstance(x.get('file'), str)
