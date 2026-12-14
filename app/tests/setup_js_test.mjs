@@ -173,4 +173,23 @@ const check = (name, ok) => { if (!ok) { bad++; console.log('FAIL', name) } else
   check('a map being put in place says Adding the map', line.textContent === 'Adding the map');
 }
 
+{
+  const helpers = src.slice(src.indexOf('  const maps ='), src.indexOf('  function mapSidebar'));
+  const catalog = { maps: [
+    { id: 'CA', kind: 'state', title: 'California' },
+    { id: 'na-mx', kind: 'country', title: 'México' },
+    { id: 'country-li', kind: 'country', title: 'Liechtenstein', country: 'Liechtenstein', region: 'Europe' },
+  ] };
+  const current = { pack: 'all', map: 'na-mx', installed_maps: [{ id: 'us' }, { id: 'na-mx' }], address_indexes: [] };
+  const result = vm.runInNewContext(`${helpers}
+    ({ state: locationOf(mapById('CA')), mexico: locationOf(mapById('na-mx')),
+       generic: locationOf(mapById('country-li')), bundled: regionIncluded('CA', cur().map, maps()),
+       missing: addressUnavailable('na-mx') })`,
+    { S: { manifest: catalog }, cur: () => current, choice: { pack: 'all' } });
+  check('state and country entries keep their geography', result.state.country === 'United States' && result.mexico.country === 'México');
+  check('generic country entries use published geography hints', result.generic.region === 'Europe');
+  check('U.S. state geometry stays included with Mexico selected', result.bundled === true);
+  check('Mexico reports a missing street-address index on a catalog without indexes', result.missing === true);
+}
+
 process.exit(bad ? 1 : 0);

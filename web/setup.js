@@ -154,7 +154,9 @@
   }
   function regionIncluded(id, current, list) {
     const region = list.find(m => m.id === id);
-    return id === current || ((cur() || {}).installed_maps || []).some(m => m.id === id) || (current === 'us' && isUSState(region));
+    const library = cur();
+    const bundledUS = library && choice.pack === library.pack && installedMap('us');
+    return id === current || !!installedMap(id) || ((current === 'us' || bundledUS) && isUSState(region));
   }
   /* the detailed map the library will have once the chosen pack is in: the person's regional map, or the one the pack carries */
   const PACK_MAP = { medium: 'CA', all: 'us' };   // what the packs carry today; a manifest packs[].map, when there, wins
@@ -171,6 +173,12 @@
   };
   const addresses = () => (S.manifest && S.manifest.address_indexes) || [];
   const addressById = id => addresses().find(a => a.id === id);
+  const addressUnavailable = id => {
+    const map = mapById(id);
+    const address = addressById(id);
+    return !!map && id !== 'us' && !(cur()?.address_indexes || []).includes(id) &&
+      (!isUSState(map) || addresses().length > 0) && (!address || address.available === false);
+  };
   const addressNeedsDownload = id => {
     const address = addressById(id);
     return !!address && address.available !== false && !((cur() || {}).address_indexes || []).includes(id);
@@ -411,7 +419,12 @@
     if ($('#mapDialog')) {
       if (!mapChoiceNeedsDownload(id) && selectedRegion() === id) {
         const hint = $('#mapHint');
-        if (hint) hint.textContent = 'Your map and available address index are already included.';
+        if (hint) {
+          hint.removeAttribute('data-i18n');
+          hint.textContent = addressUnavailable(id)
+            ? 'Your map is installed. Street-address search is not available for this region yet.'
+            : 'Your map and available address index are already included.';
+        }
       }
       if (!mapChoiceNeedsDownload(id)) {
         const option = [...main.querySelectorAll('[data-pick="map"]')].find(button => button.value === id);
@@ -841,7 +854,7 @@
     const mapIncluded = regionIncluded(selected, now, allMaps) && !installedMap(selected)?.update_available;
     const bytes = (sel && !mapIncluded ? packDl(sel) : 0) + (a ? packDl(a) : 0);
     const disk = (sel && !mapIncluded ? sel.installed_bytes || 0 : 0) + (a ? a.installed_bytes || 0 : 0);
-    const unavailable = selected && (addresses().length || (sel && !isUSState(sel) && selected !== 'us')) && (!addressById(selected) || addressById(selected).available === false);
+    const unavailable = addressUnavailable(selected);
     const addsToBundledUS = now === 'us' && sel && !isUSState(sel);
     const additionNote = addsToBundledUS ? ' The US map bundled with All stays installed.' : '';
     const sizes = { download: size(bytes), disk: size(disk) };
@@ -859,7 +872,7 @@
       ${picker('countrySel', 'Country', country, countries.map(x => `<button type="button" data-pick="country" value="${esc(x)}" aria-label="${esc(x)}"${country === x ? ' aria-current="true"' : ''}>${esc(x)}</button>`).join(''), !region)}
       ${picker('mapSel', 'Map area', sel?.title || '', choices.map(option).join(''), !country)}</div>
       ${mapOnly ? `<div class="s-map-detail"><p class="s-hint" id="mapHint"${hintKey ? i18n(hintKey, bytes ? sizes : undefined) : ''}>${hint}</p><button class="btn s-map-download" id="mapStart"></button></div>` : `${canSkipMap() ? `<button type="button" class="s-link" id="skipMap" aria-pressed="${skippedMap()}"${i18n(now === 'us' ? 'setup.skipAddresses' : 'setup.skipMap')}>${now === 'us' ? 'No street-address search' : 'No local map'} — skip for now</button>` : ''}
-      <p class="s-hint" id="mapHint"${hintKey ? i18n(hintKey, bytes ? sizes : undefined) : ''}>${hint}</p>`}`;
+      ${mapOnly ? '' : `<p class="s-hint" id="mapHint"${hintKey ? i18n(hintKey, bytes ? sizes : undefined) : ''}>${hint}</p>`}`}`;
     tr(box);
     if ($('#skipMap')) $('#skipMap').onclick = () => {
       choice.map = skippedMap() ? null : 'none';

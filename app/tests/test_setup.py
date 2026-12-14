@@ -399,6 +399,18 @@ class Allowlist(unittest.TestCase):
         self.assertEqual(m.pack('small')['files'][0]['sha256'], '0' * 64)
         self.assertEqual(m.model()['id'], 'gemma')                        # fetched had none: the bundled one stays
 
+    def test_map_picker_geography_reaches_setup(self):
+        raw = {'version': 1, 'maps': [
+            {'id': 'country-li', 'title': 'Liechtenstein', 'kind': 'country',
+             'region': ' Europe ', 'country': 'Liechtenstein'},
+            {'id': 'CA', 'title': 'California', 'region': 42},
+        ]}
+        catalog = manifest.Manifest(bundled=manifest.validate(raw), remote=None)
+        generic, legacy = catalog.public()['maps']
+        self.assertEqual((generic['region'], generic['country']), ('Europe', 'Liechtenstein'))
+        self.assertNotIn('region', legacy)
+        self.assertNotIn('country', legacy)
+
     def test_fetched_manifest_rules(self):
         m = {'version': 1, 'packs': [{'id': 'small', 'available': True, 'installed_bytes': 5,
                                       'files': [{'name': 'a.zip', 'url': 'https://evil.com/a.zip', 'size': 1, 'sha256': '0' * 64}]}], 'models': []}
